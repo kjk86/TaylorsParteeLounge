@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Taylor's Partee Lounge · A private golf lounge, delivered</title>
-<meta name="description" content="Tour-grade golf simulators, TaylorMade clubs and a black-tie lounge, delivered and set up for your party, corporate event or trade show booth.">
+<meta name="description" content="Pro Level and Casual Play golf simulators, TaylorMade clubs and a black-tie lounge, delivered and set up for your party, corporate event or trade show booth. From $150 an hour.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#07100d">
@@ -58,6 +58,8 @@
     <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></symbol>
     <symbol id="i-truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.7a1 1 0 0 0-.2-.6l-3.5-4.3a1 1 0 0 0-.8-.4H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
     <symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-glass" viewBox="0 0 24 24"><path d="M5 4h14l-7 8ZM12 12v8M8 20h8"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
   </defs>
 </svg>
@@ -69,7 +71,7 @@
     <a class="brand" href="#top" aria-label="Taylor's Partee Lounge, back to top"><img src="assets/logo.webp" alt="" width="44" height="43"></a>
     <div class="links">
       <a href="#bays">The bays</a>
-      <a href="#packages">Packages</a>
+      <a href="#rates">Rates</a>
       <a href="#finder">Bay finder</a>
       <a href="#exhibitors">Trade shows</a>
       <a href="#faq">FAQ</a>
@@ -88,10 +90,10 @@
       <div class="hero-copy">
         <div class="eyebrow rule">Golf · Party · Lounge</div>
         <h1>A private golf lounge, <em>delivered.</em></h1>
-        <p class="lede">Tour-grade simulators, TaylorMade clubs and a black-tie lounge for parties, corporate events and trade show booths. We bring it, set it up and take it home.</p>
+        <p class="lede">Pro Level and Casual Play golf simulators, TaylorMade clubs and a black-tie lounge for parties, corporate events and trade show booths. We bring it, set it up and take it home.</p>
         <div class="ctas">
           <a class="btn btn-gold" href="#quote">Get a quote</a>
-          <a class="btn btn-ghost" href="#packages">See the packages <svg class="i"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn-ghost" href="#rates">See the rates <svg class="i"><use href="#i-arrow"/></svg></a>
         </div>
       </div>
       <div class="hud" id="hud" aria-hidden="true">
@@ -106,7 +108,7 @@
     <div class="wrap">
       <dl class="stats">
         <div><dt>Bays, sized for any room</dt><dd><span data-count="3">3</span></dd></div>
-        <div><dt>Packages, nothing to add up</dt><dd><span data-count="4">4</span></dd></div>
+        <div><dt>Simulators, pro to casual</dt><dd><span data-count="2">2</span></dd></div>
         <div><dt>Reply on every quote</dt><dd><span data-count="24">24</span><small>hr</small></dd></div>
         <div><dt>TaylorMade, both hands</dt><dd>R<small>&amp;</small>L</dd></div>
       </dl>
@@ -149,24 +151,30 @@
           <div class="eyebrow num" data-n="02">The lineup</div>
           <h2 data-reveal>Three bays, built for events</h2>
         </div>
-        <p class="lede narrow">Every bay has an impact screen, launch monitor and hitting area. Pick by the space you have.</p>
+        <p class="lede narrow">Every bay has an impact screen and hitting area, and pairs with either simulator. Pick by the space you have.</p>
       </div>
       <div class="lineup" id="lineup"></div>
     </div>
   </section>
 
   <!-- PACKAGES -->
-  <section class="band" id="packages">
+  <section class="band" id="rates">
     <div class="wrap">
       <div class="head-row">
         <div>
-          <div class="eyebrow num" data-n="03">Packages</div>
-          <h2 data-reveal>Make it a <em>lounge</em></h2>
+          <div class="eyebrow num" data-n="03">Rates</div>
+          <h2 data-reveal>Choose your <em>simulator</em></h2>
         </div>
-        <p class="lede narrow">Four packages, nothing to add up. Every one includes delivery, setup and takedown.</p>
+        <p class="lede narrow">Pair either simulator with any bay. Every rental includes delivery, setup, takedown and TaylorMade clubs.</p>
       </div>
-      <div class="tiers" id="tiers"></div>
-      <p class="fine">Need more tables or seating? Taylor can add them to any package.</p>
+      <div class="intro-banner" id="introBanner" data-reveal></div>
+      <div class="sims" id="sims"></div>
+
+      <div class="addons-head">
+        <div class="eyebrow rule">Party add-ons</div>
+        <p class="fine">Lounge pieces come in black covers to match the bays.</p>
+      </div>
+      <div class="addons" id="addons"></div>
 
       <div class="card bag" data-reveal>
         <div class="photo">
@@ -181,7 +189,7 @@
           <div class="points">
             <div class="point"><span class="ico"><svg class="i"><use href="#i-flag"/></svg></span><div><b>TaylorMade, right- and left-handed</b><p>Lefties welcome. Tell Taylor how many when you book and he packs enough sets.</p></div></div>
             <div class="point"><span class="ico"><svg class="i"><use href="#i-star"/></svg></span><div><b>Dressed for the occasion</b><p>Every bag wears Taylor's ParTee headcovers in white or black.</p></div></div>
-            <div class="point"><span class="ico"><svg class="i"><use href="#i-gift"/></svg></span><div><b>Something to take home</b><p>Logo golf balls and tees come with the Full ParTee and Exhibitor packages.</p></div></div>
+            <div class="point"><span class="ico"><svg class="i"><use href="#i-gift"/></svg></span><div><b>Something to take home</b><p>Ask Taylor about ParTee logo golf balls and tees for your guests.</p></div></div>
           </div>
         </div>
       </div>
@@ -192,7 +200,7 @@
   <section class="manifesto" aria-label="How we do it">
     <div class="wrap">
       <div class="orn" aria-hidden="true"><span></span><i></i><span></span></div>
-      <p class="mf" id="manifesto">Tour-grade simulators. TaylorMade clubs for righties and lefties. A lounge dressed in <em>black and gold.</em> We bring it, we build it, and when the last shot lands, <em>we take it home.</em></p>
+      <p class="mf" id="manifesto">Pro Level and Casual Play simulators. TaylorMade clubs for righties and lefties. A lounge dressed in <em>black and gold.</em> We bring it, we build it, and when the last shot lands, <em>we take it home.</em></p>
     </div>
   </section>
 
@@ -208,9 +216,9 @@
             <div class="seg" id="eventSeg"></div>
           </div>
           <div>
-            <div class="label">Package</div>
-            <div class="seg" id="tierSeg"></div>
-            <p class="fine" id="tierNote"></p>
+            <div class="label">Lounge set</div>
+            <label class="check"><input type="checkbox" id="loungeC" checked> Leave room for the lounge set</label>
+            <p class="fine" id="loungeNote"></p>
           </div>
           <div>
             <div class="label">Your space</div>
@@ -252,7 +260,7 @@
             <div class="point"><span class="ico"><svg class="i"><use href="#i-trophy"/></svg></span><div><b>Booth Mode leaderboard</b><p>Closest-to-the-pin or long drive with a live leaderboard on a screen, branded with your company.</p></div></div>
             <div class="point"><span class="ico"><svg class="i"><use href="#i-inbox"/></svg></span><div><b>Every player is a lead</b><p>Players sign up on the iPad to play. After the show you get a recap and a spreadsheet ready for your CRM.</p></div></div>
           </div>
-          <a class="btn btn-gold" href="#quote" data-quote="sig12" data-ev="tradeShow" data-tier="exhibitor">Ask about trade show dates</a>
+          <a class="btn btn-gold" href="#quote" data-quote="sig12" data-ev="tradeShow">Ask about trade show dates</a>
         </div>
         <div class="board" aria-label="Example Booth Mode leaderboard" data-reveal>
           <div class="top">
@@ -280,12 +288,12 @@
       <h2 data-reveal>Three steps to the first tee</h2>
       <ol class="steps">
         <li class="card step" data-reveal><span class="n">1</span><h3>Find your bay</h3><p>Tell us your room or booth size and we'll show you what fits.</p></li>
-        <li class="card step" data-reveal><span class="n">2</span><h3>Request a quote</h3><p>Pick your package and dates. Taylor replies within 24 hours. Pay by card or invoice; corporate checks welcome.</p></li>
+        <li class="card step" data-reveal><span class="n">2</span><h3>Request a quote</h3><p>Pick your simulator, rental length and add-ons. Taylor replies within 24 hours. Pay by card or invoice; corporate checks welcome.</p></li>
         <li class="card step" data-reveal><span class="n">3</span><h3>Tee off</h3><p>We deliver, set up and take down. You enjoy the event.</p></li>
       </ol>
       <div class="eyebrow rule needs-title">What your venue needs</div>
       <div class="needs">
-        <div class="card"><svg class="i"><use href="#i-floor"/></svg><b>Clear, level floor</b><p>12′ × 15′ to 16′ × 16′ for the bay, plus about 10′ beside it for the lounge.</p></div>
+        <div class="card"><svg class="i"><use href="#i-floor"/></svg><b>Clear, level floor</b><p>12′ × 15′ to 16′ × 16′ for the bay, plus about 10′ beside it for the lounge set.</p></div>
         <div class="card"><svg class="i"><use href="#i-ceiling"/></svg><b>About a 10′ ceiling</b><p>Measured to the lowest beam, light or sprinkler above the bay.</p></div>
         <div class="card"><svg class="i"><use href="#i-power"/></svg><b>Power outlets nearby</b><p>For the projector and simulator PC, plus the blower on inflatable bays.</p></div>
         <div class="card"><svg class="i"><use href="#i-box"/></svg><b>Load-in access</b><p>Ground-floor or freight-elevator access. Taylor confirms timing with your venue.</p></div>
@@ -302,10 +310,12 @@
       </div>
       <div class="faq">
         <details><summary>Do you set it up?</summary><p>Yes. Taylor's team delivers, sets up and takes down everything. Setup and pickup times are confirmed with your booking.</p></details>
-        <details><summary>Do you bring clubs?</summary><p>Yes. Every package includes TaylorMade clubs in right- and left-handed sets. Let Taylor know how many lefties are coming when you book.</p></details>
-        <details><summary>What's in the lounge?</summary><p>A loveseat and two lounge chairs in black covers, plus highboy cocktail tables in fitted black covers: 3 with Lounge, 6 with Full ParTee. Plan on about 10′ × 10′ to 10′ × 12′ beside the bay. Need more? Just ask.</p></details>
+        <details><summary>Do you bring clubs?</summary><p>Yes. Every rental includes TaylorMade clubs in right- and left-handed sets. Let Taylor know how many lefties are coming when you book.</p></details>
+        <details><summary>Pro Level or Casual Play?</summary><p>Both run in any of the bays. Pro Level uses the Garmin R50 and suits corporate events, competitions and golfers who want every number. Casual Play uses the Garmin R10 and suits parties where everyone wants a turn. There is one Pro Level simulator and two Casual Play simulators, so Pro Level dates go first.</p></details>
+        <details><summary>How does the introductory offer work?</summary><p>The first 5 half-day and first 5 full-day rentals of each simulator are 10% off the rental rate. The counters on this page show how many are left. The discount is confirmed when Taylor confirms your booking.</p></details>
+        <details><summary>What's in the lounge set?</summary><p>An inflatable loveseat and chair in black covers. Add high-top cocktail tables in fitted black covers and Par 6 golf pong, or take all three together for less. Plan on about 10′ × 10′ beside the bay.</p></details>
         <details><summary>How do I pay?</summary><p>By card through Square, or by invoice. Corporate checks are welcome.</p></details>
-        <details><summary>Will it fit my space?</summary><p>Use the bay finder above with your room or booth size and package. If you're unsure, send Taylor a photo and rough measurements and he'll tell you.</p></details>
+        <details><summary>Will it fit my space?</summary><p>Use the bay finder above with your room or booth size. If you're unsure, send Taylor a photo and rough measurements and he'll tell you.</p></details>
         <details><summary>What's the difference between the bays?</summary><p>The 12′ × 16′ One-Piece is a single inflatable unit. The 16′ Modular sets up just 6′ deep, or 16′ × 16′ with the 10′ extension. The SIG12 is a compact pipe-frame bay built for trade show booths.</p></details>
         <details><summary>What's Booth Mode?</summary><p>For trade shows: run a closest-to-the-pin or long-drive contest with a live leaderboard branded with your company. Players sign up to play, and you get every lead after the show.</p></details>
         <details><summary>How far ahead should I book?</summary><p>As early as you can. Each bay can only be at one event at a time, and weekends and trade show season fill up first.</p></details>
@@ -322,14 +332,17 @@
         <aside class="card summary">
           <div class="label">Your request</div>
           <dl>
+            <div><dt>Simulator</dt><dd id="sSim">—</dd></div>
             <div><dt>Bay</dt><dd id="sBay">—</dd></div>
-            <div><dt>Package</dt><dd id="sTier">—</dd></div>
             <div><dt>Event</dt><dd id="sEvent">—</dd></div>
             <div><dt>Dates</dt><dd id="sDates">—</dd></div>
             <div><dt>Floor space</dt><dd id="sFloor">—</dd></div>
             <div id="sLeftRow" hidden><dt>Left-handed</dt><dd id="sLeft">—</dd></div>
-            <div><dt>Estimate</dt><dd>Taylor will quote</dd></div>
           </dl>
+          <div class="label">Estimate</div>
+          <dl class="est" id="estLines"></dl>
+          <div class="est-total"><span>Estimated total</span><b id="estTotal">—</b></div>
+          <p class="fine" id="estNote">An estimate from Taylor's published rates. He confirms the final quote.</p>
           <div class="label">Rather talk?</div>
           <div class="contact">
             <a class="btn btn-ghost btn-sm" id="callBtn" href="#">Call</a>
@@ -338,6 +351,11 @@
           </div>
         </aside>
         <form class="card form" id="quoteForm" novalidate>
+          <fieldset class="f full simpick">
+            <legend>Simulator</legend>
+            <label class="opt"><input type="radio" name="qSim" value="r50"><span><b>Pro Level</b><small>Garmin R50 · from $300/hr</small></span></label>
+            <label class="opt"><input type="radio" name="qSim" value="r10" checked><span><b>Casual Play</b><small>Garmin R10 · from $150/hr</small></span></label>
+          </fieldset>
           <div class="f"><label for="qBay">Bay</label>
             <select id="qBay">
               <option value="one-piece">12′ × 16′ One-Piece</option>
@@ -352,15 +370,23 @@
               <option value="tradeShow">Trade show</option>
               <option value="other">Something else</option>
             </select></div>
-          <div class="f full"><label for="qTier">Package <a href="#packages">what's included</a></label>
-            <select id="qTier">
-              <option value="clubhouse">Clubhouse</option>
-              <option value="lounge" selected>Lounge</option>
-              <option value="fullParTee">Full ParTee</option>
-              <option value="exhibitor">Exhibitor (SIG12)</option>
+          <div class="f"><label for="qLength">Rental length <a href="#rates">rates</a></label>
+            <select id="qLength">
+              <option value="hourly">By the hour (2-hour minimum)</option>
+              <option value="half" selected>Half day (5 hours)</option>
+              <option value="full">Full day (8 hours)</option>
             </select></div>
+          <div class="f" id="hoursField" hidden><label for="qHours">Hours</label><input type="number" id="qHours" min="2" max="12" value="2" inputmode="numeric"></div>
+          <div class="f" id="extraField"><label for="qExtra">Extra hours</label><input type="number" id="qExtra" min="0" max="8" value="0" inputmode="numeric"></div>
           <div class="f"><label for="qDate">Start date</label><input type="date" id="qDate" required></div>
           <div class="f"><label for="qDays">Number of days</label><input type="number" id="qDays" min="1" max="14" value="1" inputmode="numeric"></div>
+          <fieldset class="f full addpick">
+            <legend>Party add-ons</legend>
+            <label class="opt"><input type="checkbox" id="qLounge"><span><b>Inflatable lounge set</b><small>Loveseat + chair · $100</small></span></label>
+            <label class="opt opt-num"><span><b>High-top cocktail tables</b><small>$35 each</small></span><input type="number" id="qTables" min="0" max="6" value="0" inputmode="numeric" aria-label="Number of high-top cocktail tables"></label>
+            <label class="opt"><input type="checkbox" id="qPong"><span><b>Par 6 golf pong</b><small>$65</small></span></label>
+            <p class="fine" id="bundleNote">Choose all three for the bundle price.</p>
+          </fieldset>
           <div class="f"><label for="qVenue">Venue or show</label><input type="text" id="qVenue" placeholder="Venue name or convention center" required></div>
           <div class="f"><label for="qCity">City or address</label><input type="text" id="qCity" placeholder="City, state"></div>
           <div class="f"><label for="qName">Your name</label><input type="text" id="qName" autocomplete="name" required></div>
@@ -393,7 +419,7 @@
       <nav class="foot-col" aria-label="Footer">
         <h4>Explore</h4>
         <a href="#bays">The bays</a>
-        <a href="#packages">Packages</a>
+        <a href="#rates">Rates</a>
         <a href="#finder">Bay finder</a>
         <a href="#exhibitors">Trade shows</a>
         <a href="#faq">FAQ</a>

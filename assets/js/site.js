@@ -1,4 +1,4 @@
-/* Taylor's Partee Lounge: page behaviour (lineup, packages, bay finder, quote). No dependencies. */
+/* Taylor's Partee Lounge: page behaviour (lineup, rates, bay finder, quote). No dependencies. */
 (() => {
 "use strict";
 
@@ -9,6 +9,40 @@ const BUSINESS = {
   email: "bookings@example.com",
   area: "Serving events across the region"
 };
+
+/* ── Introductory offer ───────────────────────────────────────────────────
+   10% off the rental rate for the first 5 half-day and first 5 full-day rentals
+   of EACH simulator. When a discounted rental books, lower the matching number
+   by one and push to GitHub. At 0 that line shows as claimed; when all four are
+   0 the offer disappears from the site. */
+const INTRO = {
+  percent: 10,
+  of: 5,
+  remaining: {
+    r50: { half: 5, full: 5 },   // Pro Level
+    r10: { half: 5, full: 5 }    // Casual Play
+  }
+};
+
+/* ── Simulators and rates (from Taylor's rate sheets) ───────────────────── */
+const SIMS = {
+  r50: { name:"Pro Level", model:"Garmin R50", units:1, hourly:300, half:1375, full:2000, extra:200,
+         blurb:"Garmin's flagship launch monitor, with full ball and club data. For corporate events, competitions and golfers who want every number." },
+  r10: { name:"Casual Play", model:"Garmin R10", units:2, hourly:150, half:675, full:1000, extra:100,
+         blurb:"Easy to pick up and quick between shots. Made for parties where everyone wants a turn." }
+};
+const LENGTHS = {
+  hourly: { name:"Hourly", detail:"2-hour minimum" },
+  half:   { name:"Half day", detail:"5 hours", hours:5 },
+  full:   { name:"Full day", detail:"8 hours", hours:8 }
+};
+const ADDONS = {
+  lounge: { name:"Inflatable lounge set", detail:"Loveseat + chair", price:100, icon:"sofa" },
+  table:  { name:"High-top cocktail table", detail:"Fitted black cover", price:35, icon:"glass" },
+  pong:   { name:"Par 6 golf pong", detail:"Chip into the cups", price:65, icon:"flag" },
+  bundle: { name:"All three bundle", detail:"Lounge set, high-top table and golf pong", price:175, icon:"star" }
+};
+const LOUNGE_ZONE = [10, 10];   // feet beside the bay for the lounge set and tables
 
 /* ── Bays (true footprint incl. swing space and nets, in feet; matches the app) ─ */
 const BAYS = {
@@ -26,23 +60,11 @@ const BAYS = {
                    blurb:"A compact pipe-frame bay with side barrier nets that pulls a crowd to your booth." }
 };
 
-/* ── Packages: four tiers, no à la carte extras (Taylor owns 6 highboys today) ─ */
-const TIERS = {
-  clubhouse:  { name:"Clubhouse", tag:"The bay, the clubs, the setup", icon:"flag", base:null, zone:null,
-                adds:["Your choice of bay","TaylorMade clubs, right- and left-handed","Taylor's ParTee headcovers on every bag","Delivery, setup and takedown"] },
-  lounge:     { name:"Lounge", tag:"A black-tie lounge beside the bay", icon:"sofa", base:"clubhouse", zone:[10,10],
-                adds:["Loveseat and two lounge chairs in black covers","3 highboy tables in fitted black covers"] },
-  fullParTee: { name:"Full ParTee", tag:"The whole experience, hosted", icon:"star", base:"lounge", zone:[10,12],
-                adds:["6 highboy tables in place of 3","Par 6 golf pong","Closest-to-the-pin contest with a live leaderboard","An attendant to host the bay","Taylor's ParTee logo golf balls and tees for guests"] },
-  exhibitor:  { name:"Exhibitor", tag:"Built for trade show booths", icon:"store", base:null, zone:null, bay:"sig12",
-                adds:["SIG12 trade show bay","Booth Mode: branded leaderboard, iPad sign-up, lead export","TaylorMade clubs, right- and left-handed","2 highboy tables in fitted black covers","Logo golf balls and tees to give away","An attendant to run the contest"] }
-};
-
 const EVENTS = {
-  party:     { label:"Party",      full:"Party",           tier:"lounge",     order:["one-piece","modular","sig12"] },
-  corporate: { label:"Corporate",  full:"Corporate event", tier:"fullParTee", order:["modular","one-piece","sig12"] },
-  tradeShow: { label:"Trade show", full:"Trade show",      tier:"exhibitor",  order:["sig12","one-piece","modular"] },
-  other:     { label:"Other",      full:"Something else",  tier:"lounge",     order:["modular","one-piece","sig12"] }
+  party:     { label:"Party",      full:"Party",           order:["one-piece","modular","sig12"] },
+  corporate: { label:"Corporate",  full:"Corporate event", order:["modular","one-piece","sig12"] },
+  tradeShow: { label:"Trade show", full:"Trade show",      order:["sig12","one-piece","modular"] },
+  other:     { label:"Other",      full:"Something else",  order:["modular","one-piece","sig12"] }
 };
 const BOOTHS = [["10′ × 10′",10,10],["10′ × 20′",20,10],["20′ × 20′",20,20],["20′ × 30′",30,20]];
 
@@ -52,14 +74,18 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 const icon = (id, cls = "i") => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
 const ft = x => Math.round(x) + "′";
 const fp = b => `${ft(b.w)} × ${ft(b.d)}`;
+const money = n => n.toLocaleString("en-US", { style:"currency", currency:"USD", minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+const introLeft = (sim, len) => (INTRO.remaining[sim] && INTRO.remaining[sim][len]) || 0;
+const introLive = () => Object.values(INTRO.remaining).some(r => r.half > 0 || r.full > 0);
+const introPrice = n => Math.round(n * (100 - INTRO.percent)) / 100;
+
 /** Bay plus the lounge set beside it, in feet. */
-function floorOf(b, tierId){
-  const z = TIERS[tierId].zone;
-  return z ? { w: b.w + z[0], d: Math.max(b.d, z[1]), lounge: true } : { w: b.w, d: b.d, lounge: false };
+function floorOf(b, lounge){
+  return lounge ? { w: b.w + LOUNGE_ZONE[0], d: Math.max(b.d, LOUNGE_ZONE[1]), lounge: true } : { w: b.w, d: b.d, lounge: false };
 }
-const fpT = (b, tierId) => { const f = floorOf(b, tierId); return `${ft(f.w)} × ${ft(f.d)}${f.lounge ? " with lounge" : ""}`; };
+const fpL = (b, lounge) => { const f = floorOf(b, lounge); return `${ft(f.w)} × ${ft(f.d)}${f.lounge ? " with lounge" : ""}`; };
 
 /* ── Lineup ─────────────────────────────────────────────────────────────── */
 let modularExt = false;
@@ -75,36 +101,66 @@ function renderLineup(){
         <p class="blurb">${esc(b.blurb)}</p>
         <div class="specs"><span>${icon("floor")} Needs ${fp(b)}</span><span>${icon("ceiling")} ${b.ceilTxt} ceiling</span></div>
         ${isMod ? `<button type="button" class="ext" aria-pressed="${modularExt}" data-ext>${modularExt ? "✓ 10′ extension added · 16′ × 16′" : "+ Add the 10′ extension · 16′ × 16′"}</button>` : ""}
-        <div class="price"><b>Priced on request</b><a class="btn btn-gold btn-sm" href="#quote" data-quote="${id}">Get a quote</a></div>
+        <div class="price"><b>From ${money(SIMS.r10.hourly)}/hr</b><a class="btn btn-gold btn-sm" href="#quote" data-quote="${id}">Get a quote</a></div>
       </div></article>`;
   }).join("");
 }
 
-/* ── Packages ───────────────────────────────────────────────────────────── */
-function renderTiers(){
-  $("#tiers").innerHTML = Object.entries(TIERS).map(([id, t]) => {
-    const ev = id === "exhibitor" ? "tradeShow" : id === "fullParTee" ? "corporate" : "party";
-    return `<article class="card tier${id === "lounge" ? " featured" : ""}" data-reveal>
-      <span class="ico">${icon(t.icon)}</span>
-      <h3>${esc(t.name)}</h3>
-      <div class="tl">${esc(t.tag)}</div>
-      ${t.base ? `<div class="base">Everything in ${esc(TIERS[t.base].name)}, plus</div>` : ""}
-      <ul>${t.adds.map(a => `<li>${esc(a)}</li>`).join("")}</ul>
-      ${t.zone ? `<div class="zone">Lounge needs about ${t.zone[0]}′ × ${t.zone[1]}′ beside the bay</div>` : ""}
-      <div class="price"><b>Priced on request</b><a class="btn btn-gold btn-sm" href="#quote" data-quote="${t.bay || "one-piece"}" data-ev="${ev}" data-tier="${id}">Get a quote</a></div>
+/* ── Rates ──────────────────────────────────────────────────────────────── */
+function meter(left){
+  return `<span class="meter" aria-hidden="true">${Array.from({ length: INTRO.of }, (_, i) => `<i class="${i < left ? "on" : ""}"></i>`).join("")}</span>`;
+}
+function renderRates(){
+  const live = introLive();
+  $("#introBanner").hidden = !live;
+  if (live) $("#introBanner").innerHTML = `${icon("gift")}<div><b>Introductory offer: ${INTRO.percent}% off</b>
+    <span>the first ${INTRO.of} half-day and first ${INTRO.of} full-day rentals of each simulator. Counters show what's left.</span></div>`;
+
+  $("#sims").innerHTML = Object.entries(SIMS).map(([id, s]) => {
+    const rows = Object.entries(LENGTHS).map(([len, L]) => {
+      const price = len === "hourly" ? s.hourly : s[len];
+      const left = len === "hourly" ? 0 : introLeft(id, len);
+      const offer = len !== "hourly" && live;
+      return `<li class="${left ? "has-intro" : ""}">
+        <div class="rl"><b>${L.name}</b><small>${L.detail}</small></div>
+        <div class="rp">${left
+          ? `<s>${money(price)}</s><b>${money(introPrice(price))}</b>`
+          : `<b>${money(price)}</b>${len === "hourly" ? "<small>/hr</small>" : ""}`}</div>
+        ${offer ? `<div class="ri">${left ? `${meter(left)}<span><b>${left} of ${INTRO.of}</b> left at ${INTRO.percent}% off</span>` : `<span class="gone">Introductory offer claimed</span>`}</div>` : ""}
+      </li>`;
+    }).join("");
+    return `<article class="card sim${id === "r50" ? " pro" : ""}" data-reveal>
+      <div class="sim-top">
+        <div class="eyebrow">${esc(s.model)}</div>
+        <span class="units">${s.units === 1 ? "1 simulator" : `${s.units} simulators`}</span>
+      </div>
+      <h3>${esc(s.name)} <em>Simulator</em></h3>
+      <p class="blurb">${esc(s.blurb)}</p>
+      <ul class="rate-list">${rows}</ul>
+      <p class="extra">${icon("clock")} Extra hours <b>+${money(s.extra)}</b> each</p>
+      <a class="btn btn-gold" href="#quote" data-sim="${id}">Quote ${esc(s.name)}</a>
     </article>`;
   }).join("");
+
+  const full = ADDONS.lounge.price + ADDONS.table.price + ADDONS.pong.price;
+  $("#addons").innerHTML = Object.entries(ADDONS).map(([id, a]) => `
+    <div class="card addon${id === "bundle" ? " is-bundle" : ""}" data-reveal>
+      <span class="ico">${icon(a.icon)}</span>
+      <div><b>${esc(a.name)}</b><small>${esc(a.detail)}</small></div>
+      <div class="ap">${id === "bundle" ? `<s>${money(full)}</s>` : ""}<b>${money(a.price)}</b>${id === "table" ? "<small>each</small>" : ""}</div>
+      ${id === "bundle" ? `<span class="tag">Best value</span>` : ""}
+    </div>`).join("");
 }
 
 /* ── Bay finder ─────────────────────────────────────────────────────────── */
-const state = { event:"party", tier:"lounge", space:"room", booth:2, w:20, l:24, knowC:false, c:10 };
+const state = { event:"party", lounge:true, space:"room", booth:2, w:20, l:24, knowC:false, c:10 };
 
 function evaluate(b){
   const [W, L] = state.space === "booth" ? BOOTHS[state.booth].slice(1) : [state.w, state.l];
-  const f = floorOf(b, state.tier);
+  const f = floorOf(b, state.lounge);
   const long = Math.max(W, L), short = Math.min(W, L), nL = Math.max(f.w, f.d), nS = Math.min(f.w, f.d);
   let v = 2; const reasons = [];
-  if (long < nL || short < nS) { v = 0; reasons.push(`Needs ${fpT(b, state.tier)} of clear floor`); }
+  if (long < nL || short < nS) { v = 0; reasons.push(`Needs ${fpL(b, state.lounge)} of clear floor`); }
   else if (long - nL < 1 || short - nS < 1) { v = 1; reasons.push("Fits with under a foot to spare"); }
   if (state.knowC) {
     if (state.c < b.ceil - 0.5) { v = 0; reasons.push(`Needs a ${b.ceilTxt} ceiling`); }
@@ -119,18 +175,16 @@ const VERDICT = ['<span class="verdict v-bad">✕ Too small</span>', '<span clas
 function renderFinder(){
   const pressed = (sel, attr, value) => document.querySelectorAll(sel).forEach(b => b.setAttribute("aria-pressed", b.dataset[attr] === String(value)));
   pressed("#eventSeg button", "ev", state.event);
-  pressed("#tierSeg button", "tierpick", state.tier);
   pressed("#boothSeg button", "booth", state.booth);
   pressed("#spaceSeg button", "space", state.space);
   $("#roomInputs").hidden = state.space !== "room";
   $("#boothInputs").hidden = state.space !== "booth";
   $("#ceilRow").hidden = !state.knowC;
-  const tz = TIERS[state.tier];
-  $("#tierNote").textContent = tz.zone ? `Leaves about ${tz.zone[0]}′ × ${tz.zone[1]}′ beside the bay for the lounge.`
-    : tz.bay ? "Exhibitor comes with the SIG12. Highboys fit inside the booth." : "Bay and clubs only. No lounge space needed.";
+  $("#loungeC").checked = state.lounge;
+  $("#loungeNote").textContent = state.lounge ? `Leaves about ${LOUNGE_ZONE[0]}′ × ${LOUNGE_ZONE[1]}′ beside the bay for the lounge set and tables.` : "Bay only.";
 
   const matches = [];
-  for (const id of tz.bay ? [tz.bay] : ["one-piece","modular","sig12"]) {
+  for (const id of ["one-piece","modular","sig12"]) {
     if (id === "modular") {
       const big = evaluate(BAYS["modular-ext"]);
       if (big.v > 0) matches.push({ id:"modular-ext", ...big, note:"Also runs 6′ deep without the extension" });
@@ -149,26 +203,26 @@ function renderFinder(){
       <div class="spot">${i === 0 && m.v > 0 ? `<span class="best">★ Best for ${EVENTS[state.event].label.toLowerCase()}</span>` : ""}<img src="${b.img}" alt="${esc(b.name)}" width="${b.size[0]}" height="${b.size[1]}" loading="lazy"></div>
       <div>
         <div class="row"><h3>${esc(b.name)}</h3>${VERDICT[m.v]}</div>
-        <div class="need">Needs ${fpT(b, state.tier)} · ${b.ceilTxt} ceiling</div>
+        <div class="need">Needs ${fpL(b, state.lounge)} · ${b.ceilTxt} ceiling</div>
         <ul>${reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>
-        ${m.v > 0 ? `<a class="btn btn-gold" href="#quote" data-quote="${m.id}" data-ev="${state.event}" data-tier="${state.tier}">Get a quote</a>` : ""}
+        ${m.v > 0 ? `<a class="btn btn-gold" href="#quote" data-quote="${m.id}" data-ev="${state.event}" data-lounge="${state.lounge}">Get a quote</a>` : ""}
       </div></div>`;
   }).join("");
 }
 
 function buildFinderControls(){
   $("#eventSeg").innerHTML = Object.entries(EVENTS).map(([k, e]) => `<button type="button" data-ev="${k}">${e.label}</button>`).join("");
-  $("#tierSeg").innerHTML = Object.entries(TIERS).map(([k, t]) => `<button type="button" data-tierpick="${k}">${t.name}</button>`).join("");
   $("#boothSeg").innerHTML = BOOTHS.map((b, i) => `<button type="button" data-booth="${i}">${b[0]}</button>`).join("");
   for (const [id, key] of [["w","w"],["l","l"],["c","c"]]) {
     $("#" + id).addEventListener("input", e => { state[key] = +e.target.value; $("#" + id + "o").textContent = e.target.value + "′"; renderFinder(); });
   }
   $("#knowC").addEventListener("change", e => { state.knowC = e.target.checked; renderFinder(); });
+  $("#loungeC").addEventListener("change", e => { state.lounge = e.target.checked; renderFinder(); });
 }
 
 function setEvent(ev){
   state.event = ev;
-  state.tier = EVENTS[ev].tier;
+  state.lounge = ev !== "tradeShow";
   state.space = ev === "tradeShow" ? "booth" : "room";
 }
 
@@ -178,44 +232,78 @@ const localISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDa
 const parseLocal = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const val = id => $("#" + id).value.trim();
 const clampInt = (id, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+$("#" + id).value || 0)));
+const simId = () => (document.querySelector('input[name="qSim"]:checked') || {}).value || "r10";
 
 function datesText(){
   const s = $("#qDate").value; if (!s) return "—";
-  const days = Math.max(1, clampInt("qDays", 1, 14));
+  const days = clampInt("qDays", 1, 14);
   const start = parseLocal(s), end = new Date(start); end.setDate(end.getDate() + days - 1);
   const f = d => d.toLocaleDateString(undefined, { month:"short", day:"numeric", year:"numeric" });
   return days === 1 ? f(start) : `${f(start)} – ${f(end)} (${days} days)`;
 }
 
-/** Exhibitor is the SIG12 package: keep bay and package in step. */
-function syncTierBay(changed){
-  const t = TIERS[$("#qTier").value];
-  if (changed === "tier" && t.bay) $("#qBay").value = t.bay;
-  if (changed === "bay" && t.bay && $("#qBay").value !== t.bay) $("#qTier").value = "fullParTee";
+/** Itemised estimate from the published rates. The intro discount is on the rental rate only. */
+function estimate(){
+  const id = simId(), sim = SIMS[id], len = val("qLength"), days = clampInt("qDays", 1, 14);
+  const lines = [];
+  let total = 0;
+  if (len === "hourly") {
+    const hrs = clampInt("qHours", 2, 12), amt = sim.hourly * hrs * days;
+    lines.push([`${sim.name}, ${hrs} hours${days > 1 ? ` × ${days} days` : ""}`, amt]); total += amt;
+  } else {
+    const base = sim[len] * days;
+    lines.push([`${sim.name}, ${LENGTHS[len].name.toLowerCase()}${days > 1 ? ` × ${days} days` : ""}`, base]); total += base;
+    const extra = clampInt("qExtra", 0, 8);
+    if (extra) { const amt = sim.extra * extra * days; lines.push([`${extra} extra hour${extra > 1 ? "s" : ""}${days > 1 ? ` × ${days} days` : ""}`, amt]); total += amt; }
+    if (introLeft(id, len) > 0) { const off = Math.round(base * INTRO.percent) / 100; lines.push([`Introductory ${INTRO.percent}% off`, -off]); total -= off; }
+  }
+  const lounge = $("#qLounge").checked, pong = $("#qPong").checked, tables = clampInt("qTables", 0, 6);
+  if (lounge && pong && tables >= 1) {
+    lines.push(["All three bundle", ADDONS.bundle.price]); total += ADDONS.bundle.price;
+    if (tables > 1) { const amt = ADDONS.table.price * (tables - 1); lines.push([`${tables - 1} more high-top table${tables > 2 ? "s" : ""}`, amt]); total += amt; }
+  } else {
+    if (lounge) { lines.push(["Lounge set", ADDONS.lounge.price]); total += ADDONS.lounge.price; }
+    if (tables) { const amt = ADDONS.table.price * tables; lines.push([`${tables} high-top table${tables > 1 ? "s" : ""}`, amt]); total += amt; }
+    if (pong) { lines.push(["Par 6 golf pong", ADDONS.pong.price]); total += ADDONS.pong.price; }
+  }
+  return { lines, total, lounge, pong, tables, bundle: lounge && pong && tables >= 1 };
 }
 
 function updateSummary(){
-  const b = BAYS[$("#qBay").value], tierId = $("#qTier").value, lefties = clampInt("qLefty", 0, 20);
+  const b = BAYS[$("#qBay").value], id = simId(), lefties = clampInt("qLefty", 0, 20), len = val("qLength");
+  $("#hoursField").hidden = len !== "hourly";
+  $("#extraField").hidden = len === "hourly";
+  const est = estimate();
+  $("#sSim").textContent = `${SIMS[id].name} (${SIMS[id].model})`;
   $("#sBay").textContent = b.name;
-  $("#sTier").textContent = TIERS[tierId].name;
   $("#sEvent").textContent = EVENTS[$("#qEvent").value].full;
   $("#sDates").textContent = datesText();
-  $("#sFloor").textContent = fpT(b, tierId);
+  $("#sFloor").textContent = fpL(b, est.lounge || est.tables > 0);
   $("#sLeftRow").hidden = lefties === 0;
   $("#sLeft").textContent = `${lefties} players`;
+  $("#estLines").innerHTML = est.lines.map(([k, v]) => `<div${v < 0 ? ' class="save"' : ""}><dt>${esc(k)}</dt><dd>${v < 0 ? "−" + money(-v) : money(v)}</dd></div>`).join("");
+  $("#estTotal").textContent = money(est.total);
+  const missing = [est.lounge, est.tables > 0, est.pong].filter(x => !x).length;
+  $("#bundleNote").textContent = est.bundle ? `Bundle applied: you save ${money(ADDONS.lounge.price + ADDONS.table.price + ADDONS.pong.price - ADDONS.bundle.price)}.`
+    : missing === 1 ? "Add the last one to get the all three bundle price." : `All three together: ${money(ADDONS.bundle.price)}.`;
 }
 
 function message(){
-  const lefties = clampInt("qLefty", 0, 20);
+  const lefties = clampInt("qLefty", 0, 20), id = simId(), len = val("qLength"), est = estimate();
+  const rental = len === "hourly" ? `${clampInt("qHours", 2, 12)} hours` : `${LENGTHS[len].name}${clampInt("qExtra", 0, 8) ? ` + ${clampInt("qExtra", 0, 8)} extra hours` : ""}`;
   const lines = [
     "Quote request from the website", "",
+    `Simulator: ${SIMS[id].name} (${SIMS[id].model})`,
     `Bay: ${BAYS[val("qBay")].name}`,
-    `Package: ${TIERS[val("qTier")].name}`,
+    `Rental: ${rental}`,
     `Event: ${EVENTS[val("qEvent")].full}`,
     `Date: ${datesText()}`,
     `Venue: ${[val("qVenue"), val("qCity")].filter(Boolean).join(", ")}`,
     ...(lefties ? [`Left-handed players: ${lefties}`] : []),
     `Payment: ${val("qPay")}`, "",
+    "Estimate (from published rates):",
+    ...est.lines.map(([k, v]) => `  ${k}: ${v < 0 ? "−" + money(-v) : money(v)}`),
+    `  Total: ${money(est.total)}`, "",
     `Contact: ${[val("qName"), val("qCompany")].filter(Boolean).join(", ")}`
   ];
   if (val("qEmail")) lines.push(`Email: ${val("qEmail")}`);
@@ -224,25 +312,22 @@ function message(){
   return lines.join("\n");
 }
 
-function prefillQuote(bay, ev, tier){
-  $("#qBay").value = bay;
+function setSim(id){ const r = document.querySelector(`input[name="qSim"][value="${id}"]`); if (r) r.checked = true; }
+
+function prefillQuote({ bay, ev, sim, lounge } = {}){
+  if (bay) $("#qBay").value = bay;
   if (ev) $("#qEvent").value = ev;
-  $("#qTier").value = tier || EVENTS[$("#qEvent").value].tier;
-  syncTierBay("tier");
-  if ($("#qEvent").value === "tradeShow" && +$("#qDays").value < 3) $("#qDays").value = 3;
+  if (sim) setSim(sim);
+  if (lounge !== undefined) { $("#qLounge").checked = lounge; if (lounge && +$("#qTables").value === 0) $("#qTables").value = 1; }
+  if ($("#qEvent").value === "tradeShow" && +$("#qDays").value < 3) { $("#qDays").value = 3; $("#qLength").value = "full"; }
   updateSummary();
 }
 
 function initQuote(){
   $("#qDate").min = localISO(new Date());
-  ["qBay","qEvent","qDate","qDays","qTier","qLefty"].forEach(id => $("#" + id).addEventListener("input", updateSummary));
-  $("#qTier").addEventListener("change", () => { syncTierBay("tier"); updateSummary(); });
-  $("#qBay").addEventListener("change", () => { syncTierBay("bay"); updateSummary(); });
-  $("#qEvent").addEventListener("change", () => {
-    if ($("#qEvent").value === "tradeShow" && +$("#qDays").value < 3) $("#qDays").value = 3;
-    $("#qTier").value = EVENTS[$("#qEvent").value].tier;
-    syncTierBay("tier"); updateSummary();
-  });
+  $("#quoteForm").addEventListener("input", updateSummary);
+  $("#quoteForm").addEventListener("change", updateSummary);
+  $("#qEvent").addEventListener("change", () => prefillQuote({}));
   $("#quoteForm").addEventListener("submit", e => {
     e.preventDefault();
     const ok = val("qName") && (val("qEmail") || val("qPhone")) && val("qVenue") && $("#qDate").value;
@@ -250,7 +335,7 @@ function initQuote(){
     hint.textContent = ok ? "" : "Add your name, an email or phone, the venue and a date.";
     hint.classList.toggle("warn", !ok);
     if (!ok) return;
-    const subject = `Quote request: ${BAYS[val("qBay")].name}, ${datesText()}`;
+    const subject = `Quote request: ${SIMS[simId()].name}, ${BAYS[val("qBay")].name}, ${datesText()}`;
     location.href = `mailto:${BUSINESS.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message())}`;
     $("#sent").classList.add("show");
   });
@@ -273,8 +358,6 @@ function onClick(e){
   if (t.closest("[data-ext]")) { modularExt = !modularExt; renderLineup(); return; }
   const ev = t.closest("#eventSeg [data-ev]");
   if (ev) { setEvent(ev.dataset.ev); renderFinder(); return; }
-  const tp = t.closest("[data-tierpick]");
-  if (tp) { state.tier = tp.dataset.tierpick; renderFinder(); return; }
   const sp = t.closest("[data-space]");
   if (sp) { state.space = sp.dataset.space; renderFinder(); return; }
   const bo = t.closest("[data-booth]");
@@ -285,8 +368,10 @@ function onClick(e){
     $("#finder").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
     return;
   }
+  const s = t.closest("[data-sim]");
+  if (s) { prefillQuote({ sim: s.dataset.sim }); return; }
   const q = t.closest("[data-quote]");
-  if (q) prefillQuote(q.dataset.quote, q.dataset.ev, q.dataset.tier);
+  if (q) prefillQuote({ bay: q.dataset.quote, ev: q.dataset.ev, lounge: q.dataset.lounge ? q.dataset.lounge === "true" : undefined });
 }
 
 /* ── Polish: solid nav after the hero, reveal sections as they arrive ───── */
@@ -330,7 +415,7 @@ function initProgress(){
 /** Cards catch a gold edge light where the cursor is; bay renders tilt toward it. */
 function initPointerLight(){
   if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-  const GLOW = ".path, .bay, .tier, .step, .needs .card, .result";
+  const GLOW = ".path, .bay, .sim, .addon, .step, .needs .card, .result";
   document.addEventListener("pointermove", e => {
     const card = e.target.closest(GLOW);
     if (card) {
@@ -418,11 +503,11 @@ function initDock(){
 
 /* ── Boot ───────────────────────────────────────────────────────────────── */
 renderLineup();
-renderTiers();
+renderRates();
 buildFinderControls();
 renderFinder();
 initQuote();
-prefillQuote("one-piece", "party", "lounge");
+prefillQuote({ bay: "one-piece", ev: "party", sim: "r10" });
 initContact();
 document.addEventListener("click", onClick);
 initNav();
