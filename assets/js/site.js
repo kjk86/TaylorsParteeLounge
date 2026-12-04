@@ -75,7 +75,7 @@ function renderLineup(){
         <p class="blurb">${esc(b.blurb)}</p>
         <div class="specs"><span>${icon("floor")} Needs ${fp(b)}</span><span>${icon("ceiling")} ${b.ceilTxt} ceiling</span></div>
         ${isMod ? `<button type="button" class="ext" aria-pressed="${modularExt}" data-ext>${modularExt ? "✓ 10′ extension added · 16′ × 16′" : "+ Add the 10′ extension · 16′ × 16′"}</button>` : ""}
-        <div class="price"><b>Pricing coming soon</b><a class="btn btn-gold btn-sm" href="#quote" data-quote="${id}">Get a quote</a></div>
+        <div class="price"><b>Priced on request</b><a class="btn btn-gold btn-sm" href="#quote" data-quote="${id}">Get a quote</a></div>
       </div></article>`;
   }).join("");
 }
@@ -91,7 +91,7 @@ function renderTiers(){
       ${t.base ? `<div class="base">Everything in ${esc(TIERS[t.base].name)}, plus</div>` : ""}
       <ul>${t.adds.map(a => `<li>${esc(a)}</li>`).join("")}</ul>
       ${t.zone ? `<div class="zone">Lounge needs about ${t.zone[0]}′ × ${t.zone[1]}′ beside the bay</div>` : ""}
-      <div class="price"><b>Pricing coming soon</b><a class="btn btn-gold btn-sm" href="#quote" data-quote="${t.bay || "one-piece"}" data-ev="${ev}" data-tier="${id}">Get a quote</a></div>
+      <div class="price"><b>Priced on request</b><a class="btn btn-gold btn-sm" href="#quote" data-quote="${t.bay || "one-piece"}" data-ev="${ev}" data-tier="${id}">Get a quote</a></div>
     </article>`;
   }).join("");
 }
@@ -263,7 +263,8 @@ function initContact(){
   $("#textBtn").href = `sms:${BUSINESS.phoneDigits}?&body=${encodeURIComponent(hello)}`;
   $("#mailBtn").href = `mailto:${BUSINESS.email}?subject=${encodeURIComponent("Question for Taylor's Partee Lounge")}&body=${encodeURIComponent(hello)}`;
   $("#area").textContent = BUSINESS.area;
-  $("#footContact").innerHTML = `<a href="tel:${BUSINESS.phoneDigits}">${esc(BUSINESS.phoneDisplay)}</a> · <a href="mailto:${BUSINESS.email}">${esc(BUSINESS.email)}</a>`;
+  $("#footContact").innerHTML = `<a href="tel:${BUSINESS.phoneDigits}">${esc(BUSINESS.phoneDisplay)}</a><a href="mailto:${BUSINESS.email}">${esc(BUSINESS.email)}</a>`;
+  $("#year").textContent = new Date().getFullYear();
 }
 
 /* ── One click handler for the whole page ───────────────────────────────── */
@@ -311,6 +312,110 @@ function initReveal(){
   document.documentElement.classList.add("js");
 }
 
+/* ── Premium details ───────────────────────────────────────────────────── */
+
+/** Gold hairline under the nav that fills as you read down the page. */
+function initProgress(){
+  const bar = $("#progress");
+  let queued = false;
+  const set = () => {
+    queued = false;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    bar.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`;
+  };
+  addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(set); } }, { passive: true });
+  set();
+}
+
+/** Cards catch a gold edge light where the cursor is; bay renders tilt toward it. */
+function initPointerLight(){
+  if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  const GLOW = ".path, .bay, .tier, .step, .needs .card, .result";
+  document.addEventListener("pointermove", e => {
+    const card = e.target.closest(GLOW);
+    if (card) {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+      card.style.setProperty("--my", `${e.clientY - r.top}px`);
+    }
+    if (reduceMotion) return;
+    const spot = e.target.closest(".bay .spot");
+    if (spot) {
+      const r = spot.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+      spot.style.setProperty("--ry", `${(x * 10).toFixed(2)}deg`);
+      spot.style.setProperty("--rx", `${(-y * 8).toFixed(2)}deg`);
+      spot.style.setProperty("--gx", `${(x + 0.5) * 100}%`);
+      spot.style.setProperty("--gy", `${(y + 0.5) * 100}%`);
+    }
+  }, { passive: true });
+  document.addEventListener("pointerout", e => {
+    const spot = e.target.closest(".bay .spot");
+    if (spot && !spot.contains(e.relatedTarget)) { spot.style.setProperty("--rx", "0deg"); spot.style.setProperty("--ry", "0deg"); }
+  });
+}
+
+/** Big numbers in the hero count up the first time they're seen. */
+function initCounters(){
+  const els = [...document.querySelectorAll("[data-count]")];
+  if (reduceMotion || !("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver(entries => entries.forEach(en => {
+    if (!en.isIntersecting) return;
+    io.unobserve(en.target);
+    const el = en.target, to = +el.dataset.count, t0 = performance.now(), dur = 1400;
+    (function tick(now){
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 4);
+      el.textContent = Math.round(to * e);
+      if (k < 1) requestAnimationFrame(tick);
+    })(t0);
+  }), { threshold: 0.6 });
+  els.forEach(el => { el.textContent = "0"; io.observe(el); });
+}
+
+/** The statement lights up word by word as it scrolls through the screen. */
+function initManifesto(){
+  const p = $("#manifesto");
+  if (!p) return;
+  const words = [];
+  const wrap = node => {
+    for (const child of [...node.childNodes]) {
+      if (child.nodeType === 3) {
+        const frag = document.createDocumentFragment();
+        child.textContent.split(/(\s+)/).forEach(part => {
+          if (!part) return;
+          if (/^\s+$/.test(part)) { frag.append(part); return; }
+          const w = document.createElement("span"); w.className = "w"; w.textContent = part; words.push(w); frag.append(w);
+        });
+        child.replaceWith(frag);
+      } else if (child.nodeType === 1) wrap(child);
+    }
+  };
+  wrap(p);
+  if (reduceMotion) { words.forEach(w => w.classList.add("lit")); return; }
+  let queued = false;
+  const update = () => {
+    queued = false;
+    const r = p.getBoundingClientRect();
+    const k = Math.max(0, Math.min(1, (innerHeight * 0.85 - r.top) / (r.height + innerHeight * 0.4)));
+    const n = Math.round(k * words.length);
+    words.forEach((w, i) => w.classList.toggle("lit", i < n));
+  };
+  addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
+  update();
+}
+
+/** On phones, a "Get a quote" button rides along once you're past the hero (hidden at the form). */
+function initDock(){
+  const dock = $("#dock");
+  if (!("IntersectionObserver" in window)) return;
+  let pastHero = false, atQuote = false;
+  const set = () => {
+    dock.classList.toggle("show", pastHero && !atQuote);
+    document.documentElement.classList.toggle("docked", pastHero && !atQuote);
+  };
+  new IntersectionObserver(([e]) => { pastHero = !e.isIntersecting; set(); }).observe($(".hero"));
+  new IntersectionObserver(([e]) => { atQuote = e.isIntersecting; set(); }, { rootMargin: "0px 0px -20% 0px" }).observe($("#quote"));
+}
+
 /* ── Boot ───────────────────────────────────────────────────────────────── */
 renderLineup();
 renderTiers();
@@ -322,4 +427,9 @@ initContact();
 document.addEventListener("click", onClick);
 initNav();
 initReveal();
+initProgress();
+initPointerLight();
+initCounters();
+initManifesto();
+initDock();
 })();

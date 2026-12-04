@@ -195,7 +195,7 @@ function aimedShot(t, px, py){
   sh.T = 1.7 + sh.D / 85;
   return sh;
 }
-const SKIP = "a,button,input,select,textarea,label,h1,.lede,.eyebrow,.assure,.hud";
+const SKIP = "a,button,input,select,textarea,label,h1,.lede,.eyebrow,.stats,.hud";
 if (hero && !reduceMotion) hero.addEventListener("click", e => {
   if (!running || e.target.closest(SKIP) || String(getSelection && getSelection())) return;
   const r = canvas.getBoundingClientRect();

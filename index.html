@@ -76,6 +76,7 @@
     </div>
     <a class="btn btn-gold btn-sm" href="#quote">Get a quote</a>
   </div>
+  <div class="progress" id="progress" aria-hidden="true"></div>
 </nav>
 
 <main id="main">
@@ -103,12 +104,12 @@
       </div>
     </div>
     <div class="wrap">
-      <ul class="assure">
-        <li><svg class="i"><use href="#i-flag"/></svg>TaylorMade clubs, righty &amp; lefty</li>
-        <li><svg class="i"><use href="#i-truck"/></svg>Delivered, set up &amp; taken down</li>
-        <li><svg class="i"><use href="#i-sofa"/></svg>Lounge in black, gold &amp; green</li>
-        <li><svg class="i"><use href="#i-card"/></svg>Card or invoice</li>
-      </ul>
+      <dl class="stats">
+        <div><dt>Bays, sized for any room</dt><dd><span data-count="3">3</span></dd></div>
+        <div><dt>Packages, nothing to add up</dt><dd><span data-count="4">4</span></dd></div>
+        <div><dt>Reply on every quote</dt><dd><span data-count="24">24</span><small>hr</small></dd></div>
+        <div><dt>TaylorMade, both hands</dt><dd>R<small>&amp;</small>L</dd></div>
+      </dl>
     </div>
   </header>
 
@@ -184,6 +185,14 @@
           </div>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- MANIFESTO -->
+  <section class="manifesto" aria-label="How we do it">
+    <div class="wrap">
+      <div class="orn" aria-hidden="true"><span></span><i></i><span></span></div>
+      <p class="mf" id="manifesto">Tour-grade simulators. TaylorMade clubs for righties and lefties. A lounge dressed in <em>black and gold.</em> We bring it, we build it, and when the last shot lands, <em>we take it home.</em></p>
     </div>
   </section>
 
@@ -376,14 +385,35 @@
 <footer class="footer">
   <div class="wrap">
     <div class="orn" aria-hidden="true"><span></span><i></i><span></span></div>
-    <div class="foot-row">
-      <img src="assets/logo.webp" alt="Taylor's Partee Lounge" width="72" height="71" loading="lazy">
-      <div class="tracking">Golf · Party · Lounge</div>
-      <div id="footContact"></div>
-      <div id="area"></div>
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <img src="assets/logo.webp" alt="Taylor's Partee Lounge" width="96" height="95" loading="lazy">
+        <p class="foot-line">A private golf lounge, <em>delivered.</em></p>
+      </div>
+      <nav class="foot-col" aria-label="Footer">
+        <h4>Explore</h4>
+        <a href="#bays">The bays</a>
+        <a href="#packages">Packages</a>
+        <a href="#finder">Bay finder</a>
+        <a href="#exhibitors">Trade shows</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="foot-col">
+        <h4>Book</h4>
+        <a href="#quote">Get a quote</a>
+        <div id="footContact"></div>
+        <p id="area"></p>
+      </div>
+    </div>
+    <div class="legal">
+      <span>© <span id="year">2026</span> Taylor's Partee Lounge</span>
+      <span class="tracking">Golf · Party · Lounge</span>
+      <a href="#top">Back to top</a>
     </div>
   </div>
 </footer>
+
+<a class="dock btn btn-gold" id="dock" href="#quote">Get a quote</a>
 
 </body>
 </html>
