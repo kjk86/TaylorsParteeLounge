@@ -146,6 +146,9 @@ p{margin:0}
 
 /* Taylor on the tee (tracer.js + golfer.js): the readout moves up and he stands under it;
    on narrow screens he gets a strip of fairway between the buttons and the stats. */
+.hero-golfer{display:none;position:absolute;z-index:-2;pointer-events:none;opacity:0;transition:opacity .8s ease}
+.has-golfer .hero-golfer{display:block}
+.golfer-on .hero-golfer{opacity:1}
 .has-golfer .hud{align-self:start;margin-top:4px}
 @media(max-width:900px){.has-golfer .hero-grid{padding-bottom:clamp(210px,58vw,300px)}
   .has-golfer .hero-shade{background:linear-gradient(180deg,rgba(7,16,13,.55),rgba(7,16,13,.2) 45%,rgba(7,16,13,.1) 80%,var(--ink))}}

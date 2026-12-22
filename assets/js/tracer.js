@@ -1,7 +1,7 @@
 /* Taylor's Partee Lounge: hero effect.
    A night fairway in perspective (mowing stripes fading into the dark), drifting gold dust,
    and broadcast-style shot tracers arcing toward the horizon. Taylor stands on the tee and hits
-   every one of them (sprite frames rendered from his 3D model, see golfer.js); if his frames
+   every one of them (live 3D on his own canvas above this one, see golfer.js); if he
    can't load, the shots fly without him. Plain WebGL 1, no libraries.
    Falls back to the CSS gradient without WebGL; draws one still frame for reduced motion;
    pauses when the hero is off screen or the tab is hidden. */
@@ -88,10 +88,6 @@ void main(){ float d = length(gl_PointCoord - .5) * 2.;
   float g = mix(exp(-d * d * 5.) * .7 + exp(-d * d * 60.), exp(-pow((d - .7) * 11., 2.)), uRing);
   gl_FragColor = vec4(mix(uGold, vec3(1.), exp(-d * d * 60.)) * g * uAlpha, 1.); }`;
 
-const SPRITE_VS = `attribute vec4 a; varying vec2 v; void main(){ v = a.zw; gl_Position = vec4(a.xy, 0., 1.); }`;
-const SPRITE_FS = `precision mediump float; uniform sampler2D uTex; uniform float uAlpha; varying vec2 v;
-void main(){ gl_FragColor = texture2D(uTex, v) * uAlpha; }`;
-
 function program(vs, fs){
   const make = (type, src) => {
     const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
@@ -106,10 +102,10 @@ function program(vs, fs){
   return { p, u, a: gl.getAttribLocation(p, "a") >= 0 ? gl.getAttribLocation(p, "a") : gl.getAttribLocation(p, "p") };
 }
 
-let bg, dust, ribbon, glow, sprite;
+let bg, dust, ribbon, glow;
 try {
   bg = program(BG_VS, BG_FS); dust = program(DUST_VS, DUST_FS);
-  ribbon = program(RIBBON_VS, RIBBON_FS); glow = program(GLOW_VS, GLOW_FS); sprite = program(SPRITE_VS, SPRITE_FS);
+  ribbon = program(RIBBON_VS, RIBBON_FS); glow = program(GLOW_VS, GLOW_FS);
 } catch (err) { return; }   // keep the CSS gradient
 
 /* ── Buffers ─────────────────────────────────────────────────────────── */
@@ -130,18 +126,19 @@ const ribbonData = new Float32Array(SEG * 2 * 4);
 const ribbonBuf = gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER, ribbonBuf);
 gl.bufferData(gl.ARRAY_BUFFER, ribbonData.byteLength, gl.DYNAMIC_DRAW);
-const glowBuf = gl.createBuffer(), spriteBuf = gl.createBuffer();
+const glowBuf = gl.createBuffer();
 
 /* ── Scene geometry (pixels, y down) ─────────────────────────────────── */
 let W = 1, H = 1, dpr = 1, vp = [0, 0], f = 1;
 const hero = canvas.closest(".hero");
 const hud = document.getElementById("hud");
-let G = hero && window.PARTEE_GOLFER || null;      // the golfer, or null to let shots fly on their own
-const TEE = { x: -0.3, z: 4.2, eye: 1.1, ppm: 1, px: 0, py: 0 };   // the camera his frames were rendered with
+const stage = document.getElementById("golfer");
+let G = hero && stage && window.PARTEE_GOLFER || null;      // the golfer, or null to let shots fly on their own
+const TEE = G && { x: -G.CAM.side, z: G.CAM.back, eye: G.CAM.up, ppm: 1, px: 0, py: 0 };   // same camera as his canvas
 if (G) hero.classList.add("has-golfer");           // makes room for him in the layout
 
 /* Stand him on the line above the stats, in the space the copy leaves, then set the camera so the
-   fairway's perspective agrees with his frames. Offsets ignore the entrance animations. */
+   fairway's perspective agrees with his. Offsets ignore the entrance animations. */
 function placeGolfer(wide){
   const box = el => { if (!el || !el.offsetWidth) return null; let x = 0, y = 0;
     for (let e = el; e && e !== hero; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
@@ -150,9 +147,10 @@ function placeGolfer(wide){
         grid = box(hero.querySelector(".hero-grid")), panel = box(hud);
   const left = wide ? copy.r : 0, right = wide ? grid.r : hero.offsetWidth;
   const top = Math.max(panel ? panel.b : 0, wide ? 0 : copy.b), ground = stats.t - (wide ? 26 : 34);
-  const tall = Math.max(120, Math.min(430, (ground - top) * 0.92, (right - left) * 0.95));
+  const tall = Math.max(110, Math.min(345, (ground - top) * 0.77, (right - left) * 0.8));
   TEE.ppm = tall / 1.72 * dpr;
   TEE.px = (left + right) / 2 * dpr + 0.5 * TEE.ppm; TEE.py = ground * dpr;
+  G.place(stage, TEE.ppm / dpr, TEE.px / dpr, TEE.py / dpr);
   CAM_H = TEE.eye;
   vp = [TEE.px - TEE.x * TEE.ppm, TEE.py - CAM_H * TEE.ppm];
   f = TEE.z * TEE.ppm;
@@ -251,56 +249,43 @@ function launch(sh){
 }
 
 /* ── The golfer ──────────────────────────────────────────────────────── */
-/* Address → backswing → downswing → (the ball leaves here) → through → hold → back to address. */
-const SECS = { back: 0.62, down: 0.19, thru: 0.3, hold: 1.25, ret: 0.55 };
-const NEXT = { back: "down", down: "thru", thru: "hold", hold: "ret", ret: "idle" };
-let sheet = null, tex = null, pose = "idle", poseT = 0, shotNow = null, shotNext = null, mark = null;
+/* One continuous move: sway at address → backswing → downswing → (the ball leaves here) → follow
+   through, finish and walk it back to address without ever stopping. at = seconds on that move. */
+const BACK = 0.66;                                 // seconds he takes to reach the top
+let man = null, pose = "idle", poseT = 0, at = 0, from = 0, pace = 1, shotNow = null, shotNext = null, mark = null;
 
+function takeAway(){ pose = "back"; poseT = 0; from = at; }
 /* Before impact a new shot replaces the one he's about to hit; after it, he hits it next. */
 function swing(sh){
-  if (pose === "idle") { shotNow = sh; if (tex) { pose = "back"; poseT = 0; } }
-  else if (pose === "back" || pose === "down") shotNow = sh;
+  if (pose === "idle") { shotNow = sh; if (man) takeAway(); }
+  else if (shotNow) shotNow = sh;
   else shotNext = sh;
 }
 function stepGolfer(dt){
-  if (!tex) return;
-  if (pose === "idle" && (shotNow || shotNext)) { shotNow = shotNow || shotNext; shotNext = null; pose = "back"; poseT = 0; return; }
-  poseT += dt;
-  while (pose !== "idle") {
-    const secs = pose === "hold" && shotNext ? 0.35 : SECS[pose];         // don't dawdle if one is waiting
-    if (poseT < secs) break;
-    poseT = pose === "hold" ? 0 : poseT - secs;
-    if (pose === "down" && shotNow) { launch(shotNow); shotNow = null; }
-    pose = NEXT[pose];
+  if (!man) return;
+  const M = G.MOVE;
+  if (pose === "idle") {
+    if (shotNow || shotNext) { shotNow = shotNow || shotNext; shotNext = null; takeAway(); }
+    else { poseT += dt; at = M.sway * (0.5 - 0.5 * Math.cos(poseT * 2)); return; }
   }
-}
-function drawFrame(n, alpha){
-  const [x, y, w, h, l, t] = sheet.frames[n], k = TEE.ppm / sheet.ppm;
-  const x0 = (TEE.px + l * k) / W * 2 - 1, x1 = (TEE.px + (l + w) * k) / W * 2 - 1;
-  const y0 = 1 - (TEE.py + t * k) / H * 2, y1 = 1 - (TEE.py + (t + h) * k) / H * 2;
-  const u0 = x / sheet.w, u1 = (x + w) / sheet.w, v0 = y / sheet.h, v1 = (y + h) / sheet.h;
-  gl.uniform1f(sprite.u.uAlpha, alpha);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([x0, y0, u0, v0, x1, y0, u1, v0, x0, y1, u0, v1, x1, y1, u1, v1]), gl.DYNAMIC_DRAW);
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  if (pose === "back") {
+    poseT += dt;
+    const k = Math.min(1, poseT / BACK);
+    at = from + (M.top - from) * (0.5 - 0.5 * Math.cos(Math.PI * k));
+    if (k === 1) { pose = "swing"; pace = 1; at += poseT - BACK; }
+    return;
+  }
+  pace += ((shotNext && at > M.impact + 0.3 ? 1.5 : 1) - pace) * Math.min(1, dt * 6);   // hurries, smoothly, if one is waiting
+  at += dt * pace;
+  if (shotNow && at >= M.impact) { launch(shotNow); shotNow = null; }
+  if (at >= M.settled) { pose = "idle"; poseT = 0; at = 0; }                             // the same pose, so nothing jumps
 }
 function drawGolfer(still){
-  if (!tex) return;
-  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  gl.useProgram(sprite.p);
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.bindBuffer(gl.ARRAY_BUFFER, spriteBuf);
-  gl.enableVertexAttribArray(sprite.a);
-  gl.vertexAttribPointer(sprite.a, 4, gl.FLOAT, false, 0, 0);
-  const name = still ? "hold" : pose, [first, count] = G.seg[name];
-  let n, mix = 0;
-  if (still) n = first + count - 1;
-  else if (name === "idle") {                                             // a slow sway over the ball
-    const p = (0.5 - 0.5 * Math.cos(poseT * 1.5)) * (count - 1); n = first + Math.min(count - 2, Math.floor(p)); mix = p - (n - first);
-  } else n = first + Math.min(count - 1, Math.floor(poseT / (name === "hold" ? 0.3 : SECS[name]) * count));
-  drawFrame(n, 1);
-  if (mix > 0.01) drawFrame(n + 1, mix);
-  if (G.balls[n]) drawFrame(sheet.frames.length - 1, G.balls[n]);
-  gl.blendFunc(gl.ONE, gl.ONE);
+  if (!man) return;
+  const M = G.MOVE;
+  if (still) { man.draw(M.finish, 0, 0); return; }
+  const ball = pose === "idle" || pose === "back" || at < M.impact ? 1 : Math.max(0, Math.min(1, (at - M.tee) / 0.18));
+  man.draw(at, ball * ball * (3 - 2 * ball), pose === "swing" ? 1 / 70 : 0);
 }
 /* A gold ring where the visitor asked for the ball, until it's struck. */
 function drawMark(t){
@@ -316,26 +301,16 @@ function drawMark(t){
   gl.drawArrays(gl.POINTS, 0, 1);
 }
 function noGolfer(){
-  G = null; tex = null; pose = "idle"; if (shotNow) launch(shotNow); shotNow = shotNext = null;
-  hero.classList.remove("has-golfer"); resize();
+  G = null; man = null; pose = "idle"; if (shotNow) launch(shotNow); shotNow = shotNext = null;
+  hero.classList.remove("has-golfer", "golfer-on"); resize();
 }
-/* His frames load after everything else on the page has. */
+/* He loads after everything else on the page has. */
 function loadGolfer(){
-  const max = gl.getParameter(gl.MAX_TEXTURE_SIZE), save = navigator.connection && navigator.connection.saveData;
-  sheet = !save && !small && TEE.ppm > 150 && max >= Math.max(G.lg.w, G.lg.h) ? G.lg : G.sm;
-  const img = new Image();
-  img.onerror = noGolfer;
-  img.onload = () => {
-    if (gl.isContextLost()) return;
-    const t = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    tex = t; poseT = 0; nextShot = clock + 1.2;
+  G.load(stage, g => {
+    man = g; poseT = 0; nextShot = clock + 1.4;
+    hero.classList.add("golfer-on");
     if (!running) draw(stillTime);
-  };
-  img.src = sheet.src;
+  }, noGolfer);
 }
 
 function shotPoint(s, sh){
@@ -434,12 +409,12 @@ function draw(t){
   if (!running) { drawShot(G ? { ...stillShot, X0: TEE.x, Z0: TEE.z } : stillShot, t); if (G) drawGolfer(true); return; }
   if (t > nextShot) {
     if (!G) { launch(newShot(t)); nextShot = t + 3.8 + Math.random() * 1.8; }
-    else if (tex && pose === "idle") { swing(newShot(t)); nextShot = t + 5.2 + Math.random() * 1.8; }
+    else if (man && pose === "idle") { swing(newShot(t)); nextShot = t + 5.2 + Math.random() * 1.8; }
   }
   shots = shots.filter(s => (t - s.t0) / s.T < 1.75);
   drawMark(t);
   shots.forEach(s => drawShot(s, t));
-  if (G) drawGolfer(false);                        // he's nearer than the ball in flight
+  if (G) drawGolfer(false);
 }
 
 function loop(now){
