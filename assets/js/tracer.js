@@ -1,6 +1,8 @@
 /* Taylor's Partee Lounge: hero effect.
    A night fairway in perspective (mowing stripes fading into the dark), drifting gold dust,
-   and broadcast-style shot tracers arcing toward the horizon. Plain WebGL 1, no libraries.
+   and broadcast-style shot tracers arcing toward the horizon. Taylor stands on the tee and hits
+   every one of them (sprite frames rendered from his 3D model, see golfer.js); if his frames
+   can't load, the shots fly without him. Plain WebGL 1, no libraries.
    Falls back to the CSS gradient without WebGL; draws one still frame for reduced motion;
    pauses when the hero is off screen or the tab is hidden. */
 (() => {
@@ -13,7 +15,7 @@ if (!gl) return;
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const GOLD = [0.93, 0.78, 0.5];
-const CAM_H = 1.7;                     // eye height above the fairway, metres
+let CAM_H = 1.7;                       // eye height above the fairway, metres
 
 /* ── Shaders ─────────────────────────────────────────────────────────── */
 const BG_VS = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
@@ -81,10 +83,14 @@ void main(){
 }`;
 
 const GLOW_VS = `attribute vec2 a; uniform float uSize; void main(){ gl_PointSize = uSize; gl_Position = vec4(a, 0., 1.); }`;
-const GLOW_FS = `precision mediump float; uniform vec3 uGold; uniform float uAlpha;
+const GLOW_FS = `precision mediump float; uniform vec3 uGold; uniform float uAlpha; uniform float uRing;
 void main(){ float d = length(gl_PointCoord - .5) * 2.;
-  float g = exp(-d * d * 5.) * .7 + exp(-d * d * 60.);
+  float g = mix(exp(-d * d * 5.) * .7 + exp(-d * d * 60.), exp(-pow((d - .7) * 11., 2.)), uRing);
   gl_FragColor = vec4(mix(uGold, vec3(1.), exp(-d * d * 60.)) * g * uAlpha, 1.); }`;
+
+const SPRITE_VS = `attribute vec4 a; varying vec2 v; void main(){ v = a.zw; gl_Position = vec4(a.xy, 0., 1.); }`;
+const SPRITE_FS = `precision mediump float; uniform sampler2D uTex; uniform float uAlpha; varying vec2 v;
+void main(){ gl_FragColor = texture2D(uTex, v) * uAlpha; }`;
 
 function program(vs, fs){
   const make = (type, src) => {
@@ -100,10 +106,10 @@ function program(vs, fs){
   return { p, u, a: gl.getAttribLocation(p, "a") >= 0 ? gl.getAttribLocation(p, "a") : gl.getAttribLocation(p, "p") };
 }
 
-let bg, dust, ribbon, glow;
+let bg, dust, ribbon, glow, sprite;
 try {
   bg = program(BG_VS, BG_FS); dust = program(DUST_VS, DUST_FS);
-  ribbon = program(RIBBON_VS, RIBBON_FS); glow = program(GLOW_VS, GLOW_FS);
+  ribbon = program(RIBBON_VS, RIBBON_FS); glow = program(GLOW_VS, GLOW_FS); sprite = program(SPRITE_VS, SPRITE_FS);
 } catch (err) { return; }   // keep the CSS gradient
 
 /* ── Buffers ─────────────────────────────────────────────────────────── */
@@ -124,18 +130,41 @@ const ribbonData = new Float32Array(SEG * 2 * 4);
 const ribbonBuf = gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER, ribbonBuf);
 gl.bufferData(gl.ARRAY_BUFFER, ribbonData.byteLength, gl.DYNAMIC_DRAW);
-const glowBuf = gl.createBuffer();
+const glowBuf = gl.createBuffer(), spriteBuf = gl.createBuffer();
 
 /* ── Scene geometry (pixels, y down) ─────────────────────────────────── */
 let W = 1, H = 1, dpr = 1, vp = [0, 0], f = 1;
+const hero = canvas.closest(".hero");
+const hud = document.getElementById("hud");
+let G = hero && window.PARTEE_GOLFER || null;      // the golfer, or null to let shots fly on their own
+const TEE = { x: -0.3, z: 4.2, eye: 1.1, ppm: 1, px: 0, py: 0 };   // the camera his frames were rendered with
+if (G) hero.classList.add("has-golfer");           // makes room for him in the layout
+
+/* Stand him on the line above the stats, in the space the copy leaves, then set the camera so the
+   fairway's perspective agrees with his frames. Offsets ignore the entrance animations. */
+function placeGolfer(wide){
+  const box = el => { if (!el || !el.offsetWidth) return null; let x = 0, y = 0;
+    for (let e = el; e && e !== hero; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
+    return { l: x, t: y, r: x + el.offsetWidth, b: y + el.offsetHeight }; };
+  const copy = box(hero.querySelector(".hero-copy")), stats = box(hero.querySelector(".stats")),
+        grid = box(hero.querySelector(".hero-grid")), panel = box(hud);
+  const left = wide ? copy.r : 0, right = wide ? grid.r : hero.offsetWidth;
+  const top = Math.max(panel ? panel.b : 0, wide ? 0 : copy.b), ground = stats.t - (wide ? 26 : 34);
+  const tall = Math.max(120, Math.min(430, (ground - top) * 0.92, (right - left) * 0.95));
+  TEE.ppm = tall / 1.72 * dpr;
+  TEE.px = (left + right) / 2 * dpr + 0.5 * TEE.ppm; TEE.py = ground * dpr;
+  CAM_H = TEE.eye;
+  vp = [TEE.px - TEE.x * TEE.ppm, TEE.py - CAM_H * TEE.ppm];
+  f = TEE.z * TEE.ppm;
+}
 function resize(){
   dpr = Math.min(devicePixelRatio || 1, small ? 1.25 : 1.6);
   const r = canvas.getBoundingClientRect();
   W = Math.max(1, Math.round(r.width * dpr)); H = Math.max(1, Math.round(r.height * dpr));
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   const wide = r.width > 900;
-  vp = [W * (wide ? 0.7 : 0.55), H * (wide ? 0.64 : 0.62)];
-  f = H * 0.95;
+  if (G) placeGolfer(wide);
+  else { CAM_H = 1.7; vp = [W * (wide ? 0.7 : 0.55), H * (wide ? 0.64 : 0.62)]; f = H * 0.95; }
   gl.viewport(0, 0, W, H);
   if (!running) draw(stillTime);
 }
@@ -144,12 +173,10 @@ const project = (X, Y, Z) => [vp[0] + f * X / Z, vp[1] - f * (Y - CAM_H) / Z];
 
 /* A shot: launches near the camera, flies down the fairway with a gentle draw or fade. */
 /* The readout beside the hero copy follows each shot (decorative). */
-const hero = canvas.closest(".hero");
-const hud = document.getElementById("hud");
 function announce(sh){
   if (!hud) return;
-  const carry = Math.round(sh.D * 1.094), apex = Math.round(sh.H * 3.281);
-  const shape = Math.abs(sh.curve) < 5 ? "Straight" : sh.curve < 0 ? "Draw" : "Fade";
+  const carry = Math.round(sh.yards || sh.D * 1.094), apex = Math.round(sh.yards ? sh.yards * 0.33 : sh.H * 3.281);
+  const shape = Math.abs(sh.shape ?? sh.curve) < 5 ? "Straight" : (sh.shape ?? sh.curve) < 0 ? "Draw" : "Fade";
   const set = (k, v) => { const el = hud.querySelector(`[data-k="${k}"]`); if (el) el.textContent = v; };
   set("shape", shape);
   set("label", sh.mine ? "Your shot" : "Shot tracer");
@@ -164,6 +191,11 @@ function announce(sh){
 }
 
 function newShot(t0){
+  if (G) {                                                               // off his tee, fanned out either side
+    const D = 160 + Math.random() * 70, curve = (Math.random() - 0.5) * 36;
+    const land = (Math.random() < 0.5 ? -1 : 1) * (7 + Math.random() * 20);
+    return { t0, T: 3.2 + Math.random() * 0.8, X0: TEE.x, Z0: TEE.z, D, H: 12 + Math.random() * 7, aim: (land - TEE.x - curve) / D, curve };
+  }
   const Z0 = Math.max(5, f * CAM_H / Math.max(40, H * 0.9 - vp[1]));    // tee near the bottom of the frame
   const right = Math.random() < 0.6;                                     // fan the shots out, never straight up
   const X0 = (right ? 1 : -1) * (1.1 + Math.random() * (right ? 2.3 : 1.2)) * (Z0 / 6);
@@ -181,29 +213,130 @@ function aimedShot(t, px, py){
   const sh = newShot(t);
   sh.mine = true;
   sh.curve *= 0.5;
-  if (py > vp[1] + 4) sh.D = Math.max(55, Math.min(260, CAM_H * f / (py - vp[1]) - sh.Z0));
-  const landZ = sh.Z0 + sh.D;
-  if (py < vp[1]) {
+  if (G && py > vp[1] + 4) {
+    // From his tee the picture is all short grass, so land the ball on the click and let the
+    // readout scale with how far up the fairway that is: driver numbers, not chip shots.
+    const down = Math.min(0.94, (py - vp[1]) / (TEE.py - vp[1]));
+    sh.D = Math.min(230, TEE.z / down - TEE.z);
+    sh.yards = 265 - 190 * Math.pow(down, 1.5);
+  } else if (py > vp[1] + 4) sh.D = Math.max(55, Math.min(260, CAM_H * f / (py - vp[1]) - sh.Z0));
+  const landZ = sh.Z0 + sh.D, shape = sh.curve;
+  if (sh.yards) sh.curve *= Math.min(1, landZ / 200);                    // same bend on screen, near or far
+  if (py < vp[1] || sh.yards) {
+    const crest = Math.max(py < vp[1] ? py : vp[1] - 1.1 * TEE.ppm, H * 0.08);
     // Highest point on screen rises with H: search for the H whose peak meets the click.
     const peak = h => { let m = Infinity; for (let i = 1; i < 40; i++) { const s = i / 40;
       m = Math.min(m, vp[1] - f * (h * Math.sin(Math.PI * Math.pow(s, 0.82)) - CAM_H) / (sh.Z0 + sh.D * s)); } return m; };
-    let lo = 6, hi = 60;
-    for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (peak(mid) > Math.max(py, H * 0.08)) lo = mid; else hi = mid; }
+    let lo = G ? 0.5 : 6, hi = 60;
+    for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (peak(mid) > crest) lo = mid; else hi = mid; }
     sh.H = lo;
   } else sh.H = Math.min(sh.H, 4 + sh.D * 0.12);
+  sh.shape = shape;
   sh.aim = ((px - vp[0]) * landZ / f - sh.X0 - sh.curve) / sh.D;
-  sh.T = 1.7 + sh.D / 85;
+  sh.T = sh.yards ? 1.6 + sh.yards / 160 : 1.7 + sh.D / 85;
   return sh;
 }
 const SKIP = "a,button,input,select,textarea,label,h1,.lede,.eyebrow,.stats,.hud";
 if (hero && !reduceMotion) hero.addEventListener("click", e => {
   if (!running || e.target.closest(SKIP) || String(getSelection && getSelection())) return;
   const r = canvas.getBoundingClientRect();
-  const sh = aimedShot(clock, (e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr);
-  shots.push(sh); if (shots.length > 4) shots.shift();
-  announce(sh);
+  const x = (e.clientX - r.left) * dpr, y = (e.clientY - r.top) * dpr, sh = aimedShot(clock, x, y);
+  if (G) { mark = { x, y, t: clock }; swing(sh); } else launch(sh);
   nextShot = Math.max(nextShot, clock + 5);
 });
+
+function launch(sh){
+  sh.t0 = clock; shots.push(sh); if (shots.length > 4) shots.shift();
+  announce(sh);
+}
+
+/* ── The golfer ──────────────────────────────────────────────────────── */
+/* Address → backswing → downswing → (the ball leaves here) → through → hold → back to address. */
+const SECS = { back: 0.62, down: 0.19, thru: 0.3, hold: 1.25, ret: 0.55 };
+const NEXT = { back: "down", down: "thru", thru: "hold", hold: "ret", ret: "idle" };
+let sheet = null, tex = null, pose = "idle", poseT = 0, shotNow = null, shotNext = null, mark = null;
+
+/* Before impact a new shot replaces the one he's about to hit; after it, he hits it next. */
+function swing(sh){
+  if (pose === "idle") { shotNow = sh; if (tex) { pose = "back"; poseT = 0; } }
+  else if (pose === "back" || pose === "down") shotNow = sh;
+  else shotNext = sh;
+}
+function stepGolfer(dt){
+  if (!tex) return;
+  if (pose === "idle" && (shotNow || shotNext)) { shotNow = shotNow || shotNext; shotNext = null; pose = "back"; poseT = 0; return; }
+  poseT += dt;
+  while (pose !== "idle") {
+    const secs = pose === "hold" && shotNext ? 0.35 : SECS[pose];         // don't dawdle if one is waiting
+    if (poseT < secs) break;
+    poseT = pose === "hold" ? 0 : poseT - secs;
+    if (pose === "down" && shotNow) { launch(shotNow); shotNow = null; }
+    pose = NEXT[pose];
+  }
+}
+function drawFrame(n, alpha){
+  const [x, y, w, h, l, t] = sheet.frames[n], k = TEE.ppm / sheet.ppm;
+  const x0 = (TEE.px + l * k) / W * 2 - 1, x1 = (TEE.px + (l + w) * k) / W * 2 - 1;
+  const y0 = 1 - (TEE.py + t * k) / H * 2, y1 = 1 - (TEE.py + (t + h) * k) / H * 2;
+  const u0 = x / sheet.w, u1 = (x + w) / sheet.w, v0 = y / sheet.h, v1 = (y + h) / sheet.h;
+  gl.uniform1f(sprite.u.uAlpha, alpha);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([x0, y0, u0, v0, x1, y0, u1, v0, x0, y1, u0, v1, x1, y1, u1, v1]), gl.DYNAMIC_DRAW);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+function drawGolfer(still){
+  if (!tex) return;
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(sprite.p);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.bindBuffer(gl.ARRAY_BUFFER, spriteBuf);
+  gl.enableVertexAttribArray(sprite.a);
+  gl.vertexAttribPointer(sprite.a, 4, gl.FLOAT, false, 0, 0);
+  const name = still ? "hold" : pose, [first, count] = G.seg[name];
+  let n, mix = 0;
+  if (still) n = first + count - 1;
+  else if (name === "idle") {                                             // a slow sway over the ball
+    const p = (0.5 - 0.5 * Math.cos(poseT * 1.5)) * (count - 1); n = first + Math.min(count - 2, Math.floor(p)); mix = p - (n - first);
+  } else n = first + Math.min(count - 1, Math.floor(poseT / (name === "hold" ? 0.3 : SECS[name]) * count));
+  drawFrame(n, 1);
+  if (mix > 0.01) drawFrame(n + 1, mix);
+  if (G.balls[n]) drawFrame(sheet.frames.length - 1, G.balls[n]);
+  gl.blendFunc(gl.ONE, gl.ONE);
+}
+/* A gold ring where the visitor asked for the ball, until it's struck. */
+function drawMark(t){
+  if (!mark) return;
+  const age = t - mark.t, k = Math.min(1, age / 1.1);
+  if (k >= 1) { mark = null; return; }
+  gl.useProgram(glow.p);
+  gl.uniform3fv(glow.u.uGold, GOLD); gl.uniform1f(glow.u.uRing, 1);
+  gl.uniform1f(glow.u.uAlpha, 0.8 * (1 - k)); gl.uniform1f(glow.u.uSize, (18 + 26 * (1 - Math.pow(1 - k, 3))) * dpr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, glowBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([mark.x / W * 2 - 1, 1 - mark.y / H * 2]), gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(glow.a); gl.vertexAttribPointer(glow.a, 2, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(gl.POINTS, 0, 1);
+}
+function noGolfer(){
+  G = null; tex = null; pose = "idle"; if (shotNow) launch(shotNow); shotNow = shotNext = null;
+  hero.classList.remove("has-golfer"); resize();
+}
+/* His frames load after everything else on the page has. */
+function loadGolfer(){
+  const max = gl.getParameter(gl.MAX_TEXTURE_SIZE), save = navigator.connection && navigator.connection.saveData;
+  sheet = !save && !small && TEE.ppm > 150 && max >= Math.max(G.lg.w, G.lg.h) ? G.lg : G.sm;
+  const img = new Image();
+  img.onerror = noGolfer;
+  img.onload = () => {
+    if (gl.isContextLost()) return;
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    tex = t; poseT = 0; nextShot = clock + 1.2;
+    if (!running) draw(stillTime);
+  };
+  img.src = sheet.src;
+}
 
 function shotPoint(s, sh){
   return [sh.X0 + sh.aim * sh.D * s + sh.curve * s * s, sh.H * Math.sin(Math.PI * Math.pow(s, 0.82)), sh.Z0 + sh.D * s];
@@ -250,6 +383,7 @@ function drawShot(sh, t){
   const size = (inFlight ? Math.min(44, Math.max(12, f * 1.6 / head.z)) : 22 + 36 * (1 - flare)) * dpr;
   gl.useProgram(glow.p);
   gl.uniform3fv(glow.u.uGold, GOLD);
+  gl.uniform1f(glow.u.uRing, 0);
   gl.uniform1f(glow.u.uAlpha, (inFlight ? 0.95 : flare * 0.7) * fade);
   gl.uniform1f(glow.u.uSize, size);
   gl.bindBuffer(gl.ARRAY_BUFFER, glowBuf);
@@ -297,16 +431,22 @@ function draw(t){
   gl.vertexAttribPointer(dust.a, 4, gl.FLOAT, false, 0, 0);
   gl.drawArrays(gl.POINTS, 0, DUST_N);
 
-  if (!running) { drawShot(stillShot, t); return; }
-  if (t > nextShot) { const s = newShot(t); shots.push(s); announce(s); nextShot = t + 3.8 + Math.random() * 1.8; }
+  if (!running) { drawShot(G ? { ...stillShot, X0: TEE.x, Z0: TEE.z } : stillShot, t); if (G) drawGolfer(true); return; }
+  if (t > nextShot) {
+    if (!G) { launch(newShot(t)); nextShot = t + 3.8 + Math.random() * 1.8; }
+    else if (tex && pose === "idle") { swing(newShot(t)); nextShot = t + 5.2 + Math.random() * 1.8; }
+  }
   shots = shots.filter(s => (t - s.t0) / s.T < 1.75);
+  drawMark(t);
   shots.forEach(s => drawShot(s, t));
+  if (G) drawGolfer(false);                        // he's nearer than the ball in flight
 }
 
 function loop(now){
   if (!running) return;
-  clock += prevNow ? Math.min(0.05, (now - prevNow) / 1000) : 1 / 60;   // a pause doesn't skip time
-  prevNow = now;
+  const dt = prevNow ? Math.min(0.05, (now - prevNow) / 1000) : 1 / 60;  // a pause doesn't skip time
+  clock += dt; prevNow = now;
+  if (G) stepGolfer(dt);
   draw(clock);
   requestAnimationFrame(loop);
 }
@@ -317,12 +457,14 @@ function setRunning(on){
   if (on) { prevNow = 0; requestAnimationFrame(loop); }
 }
 
-new ResizeObserver(resize).observe(canvas);
+const sizes = new ResizeObserver(resize);
+[canvas, ...(G ? hero.querySelectorAll(".hero-copy,.stats") : [])].forEach(el => sizes.observe(el));
 new IntersectionObserver(([e]) => { visible = e.isIntersecting; setRunning(true); }).observe(canvas);
 document.addEventListener("visibilitychange", () => setRunning(true));
 canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); running = false; canvas.classList.remove("ready"); if (hero) hero.classList.remove("fx-on"); });
 
 resize();
+if (G) { if (document.readyState === "complete") loadGolfer(); else addEventListener("load", loadGolfer, { once: true }); }
 if (reduceMotion) { draw(stillTime); announce(stillShot); } else setRunning(true);
 requestAnimationFrame(() => { canvas.classList.add("ready"); if (hero) hero.classList.add("fx-on"); });
 })();

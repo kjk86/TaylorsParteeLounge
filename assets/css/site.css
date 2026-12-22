@@ -110,7 +110,7 @@ p{margin:0}
 .fx-on .hud{opacity:1;transform:none}
 .hud-top{display:flex;align-items:center;gap:8px;white-space:nowrap;font:600 10.5px var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--gold)}
 .live{width:7px;height:7px;border-radius:50%;background:var(--gold-l);box-shadow:0 0 0 0 rgba(237,209,153,.6);animation:pulse 2s infinite}
-.hud-row{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px}
+.hud-row{display:grid;grid-template-columns:1fr .85fr 1.2fr;margin-top:12px}
 .hud-row div{padding:0 12px;border-left:1px solid var(--hair)}
 .hud-row div:first-child{padding-left:0;border:0}
 .hud small{display:block;font-size:11px;color:var(--faint);letter-spacing:.06em;text-transform:uppercase}
@@ -143,6 +143,12 @@ p{margin:0}
 @keyframes rise{from{opacity:0;transform:translateY(28px) scale(.97)}to{opacity:1;transform:none}}
 @media(max-width:900px){.hero-grid{grid-template-columns:1fr}.hero{min-height:0;padding-top:110px}.hud{justify-self:start;margin-top:8px}
   .hero-shade{background:linear-gradient(180deg,rgba(7,16,13,.55),rgba(7,16,13,.2) 50%,var(--ink))}}
+
+/* Taylor on the tee (tracer.js + golfer.js): the readout moves up and he stands under it;
+   on narrow screens he gets a strip of fairway between the buttons and the stats. */
+.has-golfer .hud{align-self:start;margin-top:4px}
+@media(max-width:900px){.has-golfer .hero-grid{padding-bottom:clamp(210px,58vw,300px)}
+  .has-golfer .hero-shade{background:linear-gradient(180deg,rgba(7,16,13,.55),rgba(7,16,13,.2) 45%,rgba(7,16,13,.1) 80%,var(--ink))}}
 
 /* ── Reveal on scroll (only once JS is running) ──────────────────────── */
 .js [data-reveal]{opacity:0;transform:translateY(22px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
